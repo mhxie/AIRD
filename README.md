@@ -1,90 +1,164 @@
-# AIRD: Your Personal AI RSS Daily
+# PRISM — Personal Research & Information Stream Manager
 
-AIRD (AI RSS Daily) is your personal assistant for staying up-to-date with the latest content from your favorite RSS feeds. Tailored specifically for those who want to optimize their information intake, AIRD filters and summarizes articles based on your interests, making sure you only spend time on content that matters most to you.
+PRISM is a multi-agent system that scrapes, filters, processes, and delivers content from RSS feeds and web sources. It uses LLM-powered filtering and pluggable processing templates (summarization, key takeaways, etc.), stores everything in SQLite with full-text search, and can deliver daily briefs via email.
+
+Built on [FastMCP](https://github.com/jlowin/fastmcp) — every capability is exposed as an MCP tool.
 
 ## Features
 
-- **Interest-Based Filtering**: Specify your interest tags to get articles that are most relevant to you. AIRD uses these tags to filter RSS feed content, ensuring you only see articles that match your specified interests.
-- **Efficient Local Deduplication**: AIRD implements an advanced deduplication algorithm that runs locally. This means you won't be bothered by the same article more than once, even if you run AIRD frequently throughout the day.
-- **Summarization**: Get concise summaries of articles instead of reading the full text. AIRD utilizes state-of-the-art AI to provide you with the gist of each article, saving you time.
-- **Customizable Output**: Choose how you want to view your summarized content. AIRD supports output in both plain text and Markdown, making it easy to read or share your daily digest in your preferred format.
-- **Secure and Private**: Your RSS feed subscriptions and interest tags are stored locally on your device. AIRD values your privacy and ensures that your data never leaves your computer.
+- **Pluggable sources** — RSS/Atom feeds and web page scraping, extensible via `SourceAdapter` protocol
+- **LLM interest filtering** — filter articles by interest/noise tags using configurable models
+- **Pluggable processors** — summarize, extract takeaways, or add your own template
+- **Persistent LLM cache** — reuse processor outputs for identical content/model/prompt combinations
+- **SQLite with FTS5** — full-text search, WAL mode, auto-synced search index
+- **RAG Q&A** — ask questions over your stored articles
+- **Topic clustering** — LLM-driven grouping of related articles
+- **Email delivery** — daily HTML/plain-text briefs via Gmail API (OAuth2)
+- **Scheduled operation** — APScheduler runs scrape/process/email/maintenance on cron
+- **MCP gateway** — all agents mountable as a composite FastMCP server
+
+## Architecture
+
+```
+Sources (pluggable)              Processors (pluggable)
+┌─────────┐ ┌──────────┐        ┌────────────┐ ┌────────────┐
+│   RSS   │ │Web Scrape│        │ Summarize  │ │ Takeaways  │
+└────┬────┘ └────┬─────┘        └─────┬──────┘ └─────┬──────┘
+     └─────┬─────┘                    └───┬───────────┘
+           ▼                              ▼
+    ┌─────────────┐  ┌──────────┐  ┌───────────┐  ┌──────────┐
+    │   Scraper   │→ │  Filter  │→ │ Processor │→ │ Delivery │
+    │   Agent     │  │  (LLM)   │  │  Agent    │  │  Agent   │
+    └─────────────┘  └──────────┘  └───────────┘  └──────────┘
+           │              │              │              │
+           └──────────────┴──────────────┴──────────────┘
+                              ▼
+                    ┌──────────────────┐
+                    │ SQLite (WAL+FTS5)│
+                    └──────────────────┘
+```
 
 ## Getting Started
 
 ### Prerequisites
 
-Before you start using AIRD, make sure you have the following installed on your machine:
-- Python 3.6 or later
-- Required Python packages: `feedparser`, `requests`, `beautifulsoup4`, `openai`, and `xxhash`.
+- Python 3.11+
+- [uv](https://docs.astral.sh/uv/)
 
 ### Installation
 
-1. Clone the AIRD repository to your local machine:
-
 ```bash
-git clone https://github.com/your-github/aird.git
-```
-
-2. Navigate to the AIRD directory:
-
-```bash
-cd aird
-```
-
-3. Install the required Python packages:
-
-```bash
-pip install -r requirements.txt
+git clone https://github.com/your-github/prism.git
+cd prism
+uv sync
 ```
 
 ### Configuration
 
-To tailor AIRD to your preferences, edit the `config.json` file. Here's a quick overview of key settings:
-
-- **filter_model**: GPT model version for interest filter.
-- **summary_model**: GPT model version for article summarization.
-- **language**: Summary language, e.g. set to "中文" for Chinese.
-- **batch_size**: Number of articles to be filtered per batch.
-- **process_size**: Number of articles to be summarized per batch.
-- **max_tokens**: Max number of tokens for each summary.
-- **api_key**: Your OpenAI API key.
-- **daily_base_path**: Directory for saving daily summaries.
-- **db_path**: Database file path for deduplication.
-- **rss_urls**: Active RSS feed URLs.
-- **interest_tags**: Your interest tags for article filtering.
-- **noise_tags**: Tags for articles to remove in article filtering.
-
-
-### Running AIRD
-
-To start AIRD, simply run the following command in your terminal:
-
 ```bash
-python run.py
+cp config.example.json config.json
+# Edit config.json with your settings
+
+# Validate your setup after editing
+uv run python -m prism --mode doctor
+
+# Optional: also verify the LLM API/model with a live request
+uv run python -m prism --mode doctor --live
 ```
 
+See `config.example.json` for all options. Key fields:
 
-## Future Works
+- `sources.rss.urls` — RSS feed URLs to scrape
+- `filtering.interest_tags` / `noise_tags` — LLM filtering criteria
+- `processors.enabled` — which processors to run (`"summarize"`, `"takeaways"`)
+- `processors.model` — LLM model (default: `gpt-5-mini`)
+- `llm.api_key` — your OpenAI API key
+- `email.recipients` — daily brief recipients
 
-AIRD is committed to continuous improvement and expansion. Here's a shortlist of planned enhancements:
+### Gmail Setup (OAuth2)
 
-- [x] **Better Link Reader**: Improving the mechanism for fetching and interpreting article content from various RSS feeds.
-- [ ] **Enhanced Configuration System**: Moving away from hardcoded configurations to a more dynamic and user-friendly setup process.
-- [x] **Higher Concurrency**: Implementing more concurrent processing to handle multiple feeds and operations simultaneously, enhancing efficiency.
-- [ ] **GitHub Actions Support**: Integrating with GitHub Actions for automated runs, making AIRD more accessible and easier to deploy.
-- [ ] **Auto Tagging and Categorization**: Developing AI-driven features to automatically tag and categorize articles, refining content relevance.
-- [ ] **Performance Optimization**: Continual efforts to optimize code and processes for faster execution and lower resource consumption.
-- [x] **Batch Processing**: Adding the ability to process tasks in batches for increased efficiency and scalability, reducing cost significantly.
+PRISM uses the Gmail API with OAuth2 — no passwords stored, minimal scope (`gmail.send` only).
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/)
+2. Create a project (or use existing), enable the **Gmail API**
+3. Go to **APIs & Services > Credentials > Create Credentials > OAuth client ID**
+4. Select **Desktop app**, download the JSON
+5. Save it as `credentials.json` in the project root
+6. On first run of `--mode email-test`, a browser window opens for one-time OAuth consent
+7. A `token.json` is saved locally and auto-refreshes — no re-auth needed
+
+Both `credentials.json` and `token.json` are gitignored.
+
+### Usage
+
+```bash
+# Validate config and show setup feedback
+uv run python -m prism --mode doctor
+
+# Validate config and perform a live LLM check
+uv run python -m prism --mode doctor --live
+
+# Start the MCP server with scheduled jobs
+uv run python -m prism
+
+# One-shot: scrape + filter + process, then exit
+uv run python -m prism --mode run
+
+# Scrape only
+uv run python -m prism --mode scrape
+
+# Send a test email
+uv run python -m prism --mode email-test
+```
+
+`doctor` reports actionable errors and warnings for common setup issues like missing API keys, invalid feed URLs, missing Gmail OAuth files, bad schedule values, or an unwritable database path.
+
+## MCP Tools
+
+PRISM exposes 24 tools across 6 agents:
+
+| Agent | Tools |
+|-------|-------|
+| **Scraper** | `fetch_sources`, `filter_articles`, `run_scrape_pipeline`, `get_scrape_status` |
+| **Processor** | `process_articles`, `run_all_processors`, `list_processors`, `get_processing_status` |
+| **Chat** | `search_articles`, `ask_question`, `get_recent`, `get_topic_summary` |
+| **Preference** | `get_profile`, `evolve_interests`, `analyze_needs`, `add_interest`, `remove_interest` |
+| **Memory** | `compact_memory`, `cluster_topics`, `prune_old`, `get_stats` |
+| **Email** | `send_daily_brief`, `preview_brief`, `send_test_email` |
+
+## Project Structure
+
+```
+prism/
+├── __main__.py          # CLI entry point
+├── config.py            # Pydantic config + LLM client
+├── models.py            # Article, ProcessedResult, TopicCluster
+├── db.py                # SQLite: schema, CRUD, FTS5
+├── sources/             # Pluggable source adapters
+│   ├── rss.py           # RSS/Atom via feedparser
+│   └── web.py           # Web scraping via httpx
+├── processors/          # Pluggable processing templates
+│   ├── summarize.py     # Concise summary
+│   └── takeaways.py     # Bullet-point key takeaways
+├── agents/              # MCP agent servers
+│   ├── scraper.py       # Fetch + dedup + filter
+│   ├── processor.py     # Run templates on articles
+│   ├── chat.py          # RAG Q&A
+│   ├── preference.py    # Evolve interest profile from chat
+│   ├── memory.py        # Compact, cluster, prune
+│   └── email.py         # Gmail API delivery
+├── core/
+│   ├── filtering.py     # LLM interest filtering
+│   └── html_utils.py    # HTML cleaning
+├── orchestrator.py      # APScheduler jobs
+├── server.py            # FastMCP composite gateway
+└── templates/           # Jinja2 email templates
+```
 
 ## Contributing
 
-Contributions to AIRD are welcome! If you have suggestions for improvements or new features, feel free to open an issue or submit a pull request.
+Contributions welcome — open an issue or submit a pull request.
 
 ## License
 
-AIRD is released under the MIT License. See the LICENSE file for more details.
-
----
-
-Enjoy your personalized AI-powered RSS digest with AIRD – Your gateway to efficient and focused content consumption!
+Released under the MIT License. See LICENSE for details.

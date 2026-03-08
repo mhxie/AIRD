@@ -1,0 +1,62 @@
+{
+  "sources": {
+    "rss": {
+      "urls": [
+        "https://feeds.arstechnica.com/arstechnica/technology-lab",
+        "https://hnrss.org/frontpage"
+      ],
+      "enabled": true
+    },
+    "web": {
+      "urls": [],
+      "enabled": false
+    }
+  },
+  "filtering": {
+    "interest_tags": ["AI", "systems", "programming"],
+    "noise_tags": ["sponsored", "advertisement"],
+    "model": "gpt-5-mini",
+    "batch_size": 30
+  },
+  "processors": {
+    "enabled": ["summarize", "takeaways"],
+    "model": "gpt-5-mini",
+    "language": "中文",
+    "max_tokens": 500,
+    "process_size": 8
+  },
+  "schedule": {
+    "scrape_interval_hours": 4,
+    "daily_email_time": "08:00",
+    "timezone": "America/Los_Angeles"
+  },
+  "email": {
+    "credentials_path": "credentials.json",
+    "token_path": "token.json",
+    "from_address": "you@gmail.com",
+    "recipients": ["you@gmail.com"]
+  },
+  "llm": {
+    "api_key": "sk-...",
+    "token_limits": {
+      "filtering": 300,
+      "summarize": 200,
+      "takeaways": 400,
+      "chat": 800,
+      "clustering": 500,
+      "default": 500
+    },
+    "budget": {
+      "max_tokens_per_run": 100000,
+      "max_tokens_per_day": 500000
+    }
+  },
+  "storage": {
+    "db_path": "prism.db",
+    "max_article_age_days": 90
+  },
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8000
+  }
+}
