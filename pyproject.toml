@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "prism"
+version = "0.1.0"
+description = "Personal Research & Information Stream Manager"
+requires-python = ">=3.11"
+dependencies = [
+    "fastmcp>=2.0",
+    "openai>=1.0",
+    "httpx",
+    "feedparser",
+    "beautifulsoup4",
+    "lxml",
+    "xxhash",
+    "aiosqlite",
+    "pydantic>=2.0",
+    "apscheduler>=3.10",
+    "jinja2",
+    "google-api-python-client",
+    "google-auth-oauthlib",
+]
+
+[project.scripts]
+prism = "prism.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["prism"]

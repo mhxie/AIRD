@@ -1,5 +1,15 @@
 daily/
 log.txt
 config.json
+credentials.json
+token.json
 *.db
 .DS_Store
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.venv/
+*.db-wal
+*.db-shm
